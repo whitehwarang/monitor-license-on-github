@@ -34,7 +34,7 @@ a2.xaxis.set_major_locator(mdates.HourLocator(byhour=[0, 6, 12, 18], tz=KST))
 a2.xaxis.set_major_formatter(mdates.DateFormatter("%m/%d %H시", tz=KST))
 fig.suptitle("MITNC-1.0 (MIT + NO CLAUDE) 확산 추이", x=0.075, ha="left", fontsize=14,
              fontweight=600, color=TEXT, y=0.985)
-fig.text(0.075, 0.925, "커밋 메시지에 'MITNC'가 처음 등장한 시각 기준, 포크 제외, KST", fontsize=10, color=TEXT2)
+fig.text(0.075, 0.925, f"커밋 메시지에 'MITNC'가 처음 등장한 시각 기준, 포크 제외, KST · 레포 {len(first):,}개 / 계정 {first.index.str.split('/').str[0].nunique():,}개", fontsize=10, color=TEXT2)
 fig.text(0.01, 0.01,
          f"출처: GitHub Search API ({snap['collected_at'][:16]} UTC 수집). "
          f"참고 스냅샷: LICENSE 파일 {snap['code_license']:,}개, 레포 언급 {snap['repo_mention']:,}개",
