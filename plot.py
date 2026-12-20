@@ -47,7 +47,7 @@ def style(ax):
 
 
 def title(ax, main, sub):
-    ax.set_title(main, loc="left", fontsize=14, color=TEXT, fontweight="bold", pad=26)
+    ax.set_title(main, loc="left", fontsize=14, color=TEXT, fontweight=600, pad=26)
     ax.text(0, 1.035, sub, transform=ax.transAxes, fontsize=10, color=TEXT2)
 
 
@@ -82,11 +82,13 @@ def main():
     collected = pd.to_datetime(raw["collected_at"]).max().date()
     partial = collected.year == last_year and collected < dt.date(last_year, 12, 31)
     note = f"* {last_year}년은 {collected:%m/%d} 기준 부분 집계" if partial else ""
+    xlabels = [str(y) + ("*" if partial and y == last_year else "") for y in years]
     src = "출처: GitHub Search API (포크 제외, 현재 남아 있는 공개 레포의 현재 라이선스 기준)"
 
     # ---- 표: 라이선스 보유 레포 중 점유율 ----
     share = wide.div(licensed, axis=0)
-    top = share.loc[years[-5:]].mean().sort_values(ascending=False).index[:TOP_N].tolist()
+    # 전 기간 중 최고 점유율 기준 상위 N개 (과거에 컸던 라이선스도 보이도록)
+    top = share.max().sort_values(ascending=False).index[:TOP_N].tolist()
     grouped = share[top].copy()
     grouped[REST] = share.drop(columns=top).sum(axis=1)
 
@@ -103,8 +105,7 @@ def main():
            edgecolor="white", linewidth=1)
     ax.bar(x, (total - licensed) / 1e6, bottom=licensed / 1e6, color="#b6d5f8", width=0.72,
            label="라이선스 없음", edgecolor="white", linewidth=1)
-    ax.set_xticks(list(x), [str(y) + ("*" if partial and y == last_year else "") for y in years],
-                  fontsize=9)
+    ax.set_xticks(list(x), xlabels, fontsize=9)
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}M"))
     title(ax, "연도별 신규 공개 레포지토리 수", "생성 연도 기준, 백만 개")
     ax.legend(frameon=False, loc="upper left", fontsize=10, labelcolor=TEXT)
@@ -126,7 +127,7 @@ def main():
                     ha="center", fontsize=9, color=TEXT)
     ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
     ax.set_ylim(0, max(ratio) * 1.25)
-    ax.set_xticks(years, [str(y) for y in years], fontsize=9)
+    ax.set_xticks(years, xlabels, fontsize=9)
     title(ax, "신규 레포 중 라이선스가 있는 비율", "생성 연도별, GitHub이 인식한 라이선스 파일 보유 기준")
     fig.text(0.01, 0.01, f"{src}  {note}", fontsize=8, color=TEXT2)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
@@ -151,7 +152,7 @@ def main():
                     color=TEXT, arrowprops=dict(arrowstyle="-", color=GRID, lw=0.8))
     ax.set_xlim(years[0] - 0.3, years[-1] + 3.2)
     ax.spines["bottom"].set_bounds(years[0], years[-1])
-    ax.set_xticks(years, [str(y) for y in years], fontsize=9)
+    ax.set_xticks(years, xlabels, fontsize=9)
     ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
     title(ax, "라이선스별 점유율 추이", "라이선스가 있는 신규 레포 = 100%, 생성 연도별")
     ax.legend(frameon=False, loc="upper center", ncol=len(cols), fontsize=9,

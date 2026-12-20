@@ -1,0 +1,52 @@
+name: MITNC snapshot
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"   # 3시간마다 (UTC, 매시 17분)
+  workflow_dispatch:          # Actions 탭에서 수동 실행
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mitnc-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          sudo apt-get install -y -q fonts-nanum >/dev/null
+
+      - name: Collect snapshot
+        env:
+          # 저장소 Secrets에 SEARCH_TOKEN(개인 토큰)을 넣으면 그것을 쓰고, 없으면 기본 GITHUB_TOKEN을 쓴다.
+          GH_TOKEN: ${{ secrets.SEARCH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python mitnc.py --snapshot-only
+
+      - name: Plot
+        run: python plot_mitnc.py
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/mitnc_snapshots.csv charts/
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "MITNC snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
