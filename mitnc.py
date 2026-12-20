@@ -20,12 +20,22 @@ import csv
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 
 SNAP = "data/mitnc_snapshots.csv"
 COMMITS = "data/mitnc_commits.csv"
+
+
+def retry_after(msg: str):
+    """'try again in 13.4s' / '700ms' 형태의 대기 시간을 초로 읽는다."""
+    m = re.search(r"try again in ([\d.]+)(ms|s)", msg)
+    if not m:
+        return None
+    v = float(m.group(1))
+    return v / 1000 if m.group(2) == "ms" else v
 
 
 def gh(path, params, retries=6):
@@ -37,18 +47,23 @@ def gh(path, params, retries=6):
         p = subprocess.run(args, capture_output=True, text=True)
         if p.returncode == 0:
             return json.loads(p.stdout)
-        print(f"  ! {path} 실패({i + 1}): {(p.stderr or p.stdout)[:160]} -> {delay}s", file=sys.stderr)
-        time.sleep(delay)
+        if i == retries - 1:
+            break
+        err = (p.stderr or p.stdout).strip().replace("\n", " ")
+        ra = retry_after(err)
+        wait = ra + 2 if ra is not None else delay  # 서버가 알려준 대기 시간이 있으면 그만큼만
+        print(f"  ! {path} 실패({i + 1}/{retries}): {err[:160]} -> {wait:.0f}s", file=sys.stderr)
+        time.sleep(wait)
         delay = min(delay * 2, 300)
     raise RuntimeError(path)
 
 
-def count(path, q):
-    d = gh(path, {"q": q, "per_page": 1})
+def count(path, q, retries=6):
+    d = gh(path, {"q": q, "per_page": 1}, retries)
     return d["total_count"], d.get("incomplete_results", False)
 
 
-def snapshot():
+def snapshot(code_retries=6):
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     row = {"collected_at": now}
     specs = [
@@ -59,7 +74,7 @@ def snapshot():
     ]
     for key, path, q, wait in specs:
         try:
-            row[key], _ = count(path, q)
+            row[key], _ = count(path, q, code_retries if path == "search/code" else 6)
             print(f"{key:>13}: {row[key]:,}")
         except RuntimeError:  # 한 지표가 실패해도 나머지는 기록
             row[key] = ""
@@ -114,8 +129,10 @@ def commits(since: str, until: dt.datetime):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--snapshot-only", action="store_true")
+    ap.add_argument("--code-retries", type=int, default=6,
+                    help="코드 검색 시도 횟수. 기본 GITHUB_TOKEN처럼 코드 검색이 계속 429로 막히는 환경에서는 줄인다")
     ap.add_argument("--since", default="2026-12-18T00:00:00", help="커밋 타임라인 시작(UTC)")
     a = ap.parse_args()
-    snapshot()
+    snapshot(a.code_retries)
     if not a.snapshot_only:
         commits(a.since, dt.datetime.now(dt.timezone.utc))

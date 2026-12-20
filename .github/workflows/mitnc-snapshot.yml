@@ -33,7 +33,7 @@ jobs:
         env:
           # 저장소 Secrets에 SEARCH_TOKEN(개인 토큰)을 넣으면 그것을 쓰고, 없으면 기본 GITHUB_TOKEN을 쓴다.
           GH_TOKEN: ${{ secrets.SEARCH_TOKEN || secrets.GITHUB_TOKEN }}
-        run: python mitnc.py --snapshot-only
+        run: python mitnc.py --snapshot-only --code-retries 3
 
       - name: Plot
         run: python plot_mitnc.py

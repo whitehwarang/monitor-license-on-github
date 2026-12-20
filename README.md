@@ -70,10 +70,12 @@ GitHub이 표준 라이선스로 인식하지 않아(`other`/NOASSERTION) `licen
 
 ![MITNC snapshots](charts/05_mitnc_snapshots.png)
 
-- 기본 `GITHUB_TOKEN`으로 동작한다. 코드 검색이 실패하면(해당 칸만 비워 두고 나머지는 기록) 저장소 Secrets에
-  `SEARCH_TOKEN`(공개 저장소 읽기 권한의 개인 토큰)을 추가하면 그것을 쓴다.
+- 기본 `GITHUB_TOKEN`으로는 코드 검색(`code_license`, `code_any`)이 계속 HTTP 429로 거부된다. 이때는 3번만 시도하고
+  해당 칸을 비워 둔 채 나머지 지표(레포·커밋 검색)를 기록한다.
+- 코드 검색까지 받으려면 저장소 **Settings → Secrets and variables → Actions**에 `SEARCH_TOKEN`을 추가한다.
+  Fine-grained 개인 토큰, Repository access는 "Public repositories (read-only)"면 충분하다.
 - GitHub의 예약 실행은 기본 브랜치에서만 돌고, 부하에 따라 몇 분~수십 분 늦을 수 있다.
-- 비공개 저장소라 Actions 사용 시간이 차감된다 (회당 1~2분, 월 약 500분 내외).
+- 공개 저장소이므로 GitHub 호스팅 러너 사용 시간은 과금되지 않는다.
 
 ## 실행
 
