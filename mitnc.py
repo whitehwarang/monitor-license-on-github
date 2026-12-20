@@ -58,9 +58,15 @@ def snapshot():
         ("commits", "search/commits", "MITNC", 2.2),
     ]
     for key, path, q, wait in specs:
-        row[key], _ = count(path, q)
-        print(f"{key:>13}: {row[key]:,}")
+        try:
+            row[key], _ = count(path, q)
+            print(f"{key:>13}: {row[key]:,}")
+        except RuntimeError:  # 한 지표가 실패해도 나머지는 기록
+            row[key] = ""
+            print(f"{key:>13}: 실패", file=sys.stderr)
         time.sleep(wait)
+    if all(row[k] == "" for k, *_ in specs):
+        sys.exit("모든 지표 수집 실패")
     new = not os.path.exists(SNAP)
     with open(SNAP, "a", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(row))

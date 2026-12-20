@@ -63,6 +63,18 @@ GitHub이 표준 라이선스로 인식하지 않아(`other`/NOASSERTION) `licen
 - 코드 검색 수(1,148)가 커밋 기준(4,770)보다 적은 것은 코드 검색 인덱싱 지연 때문으로 보인다. 정기적으로 스냅샷을 쌓으면 확인할 수 있다.
 - 연간 통계의 2026년 `other` 급증(약 158만 개)은 MITNC(수천 개)로는 설명되지 않는다.
 
+### 정기 수집 (GitHub Actions)
+
+[`.github/workflows/mitnc-snapshot.yml`](.github/workflows/mitnc-snapshot.yml)이 **3시간마다**(UTC 매시 17분) `mitnc.py --snapshot-only`를 실행해
+`data/mitnc_snapshots.csv`에 한 줄을 추가하고 차트를 다시 그려 커밋한다. Actions 탭에서 수동 실행(workflow_dispatch)도 된다.
+
+![MITNC snapshots](charts/05_mitnc_snapshots.png)
+
+- 기본 `GITHUB_TOKEN`으로 동작한다. 코드 검색이 실패하면(해당 칸만 비워 두고 나머지는 기록) 저장소 Secrets에
+  `SEARCH_TOKEN`(공개 저장소 읽기 권한의 개인 토큰)을 추가하면 그것을 쓴다.
+- GitHub의 예약 실행은 기본 브랜치에서만 돌고, 부하에 따라 몇 분~수십 분 늦을 수 있다.
+- 비공개 저장소라 Actions 사용 시간이 차감된다 (회당 1~2분, 월 약 500분 내외).
+
 ## 실행
 
 ```bash
@@ -84,6 +96,7 @@ python plot_mitnc.py          # charts/04_mitnc_adoption.png
 | `data/license_share_yearly.csv` | 연도별 전체/라이선스 보유 수, 비율, 라이선스별 점유율 |
 | `mitnc.py` / `plot_mitnc.py` | MITNC 확산 수집 / 차트 |
 | `data/mitnc_snapshots.csv` | MITNC 지표 스냅샷 (실행할 때마다 한 줄 추가) |
+| `.github/workflows/mitnc-snapshot.yml` | 3시간마다 스냅샷 수집·커밋 |
 | `data/mitnc_commits.csv` | MITNC 언급 커밋 목록 |
 | `docs/licenses.md` | 라이선스별 차이 요약 |
 | `charts/` | 시각화 결과 |
