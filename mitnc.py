@@ -13,6 +13,8 @@ license: 검색으로는 셀 수 없다. 대신 다음 세 가지를 쓴다.
    - 과거로 거슬러 올라갈 수 있는 유일한 지표 (레포가 언제 MITNC로 바꿨는지 근사).
    - 기본은 증분 수집: 지난 수집 시각에서 OVERLAP_HOURS만큼 앞에서부터 다시 받아 합친다
      (검색 인덱싱이 늦게 반영되는 커밋 대비). --full 이면 --since부터 전부 다시 받는다.
+   - 하루 구간마다 저장하므로, --full이 중간에 끊기면 '--since <state의 collected_until>'로 이어 받는다
+     (--since가 '지난 수집 시각 - 48시간'보다 늦으면 --since부터 시작).
    - 검색 결과는 질의당 1000건까지만 받을 수 있으므로, 1000건이 넘는 구간은 반으로 나눠 다시 질의한다.
 
 한계: 검색 인덱스는 기본 브랜치만 대상이고, 커밋 메시지에 MITNC를 쓰지 않고 라이선스를 바꾼 레포는
@@ -127,10 +129,14 @@ def fetch_range(t0: dt.datetime, t1: dt.datetime, repos: dict, stats: dict):
         total = d["total_count"]
         time.sleep(2.2)
         if page == 1 and total > 1000 and t1 - t0 > dt.timedelta(minutes=2):
-            mid = t0 + (t1 - t0) / 2
-            mid = mid.replace(microsecond=0)
-            fetch_range(t0, mid, repos, stats)
-            fetch_range(mid, t1, repos, stats)
+            # 구간당 약 800건이 되도록 한 번에 나눈다 (반씩 나누면 헛질의가 많아짐)
+            n = -(-total // 800)
+            step = (t1 - t0) / n
+            cuts = [t0 + step * i for i in range(n)] + [t1]
+            cuts = [c.replace(microsecond=0) for c in cuts]
+            for a, b in zip(cuts, cuts[1:]):
+                if b > a:
+                    fetch_range(a, b, repos, stats)
             return
         for it in d["items"]:
             name = it["repository"]["full_name"]
@@ -158,15 +164,16 @@ def timeline(since: str, full: bool):
     print(f"타임라인 수집: {start:{FMT}} ~ {now:{FMT}} ({'전체' if full else '증분'}, 기존 레포 {len(repos):,}개)")
     stats = {"commits": 0, "new_repos": 0}
     t = start
+    os.makedirs("data", exist_ok=True)
     while t < now:  # 하루 단위로 질의하고, 1000건이 넘으면 fetch_range가 쪼갠다
         e = min(t + dt.timedelta(days=1), now)
         fetch_range(t, e, repos, stats)
         t = e
-    os.makedirs("data", exist_ok=True)
-    save_repos(repos)
-    with open(STATE, "w") as f:
-        json.dump({"collected_until": now.isoformat(), "since": since}, f, indent=2)
-        f.write("\n")
+        # 구간마다 저장: 중간에 끊겨도 '--since <collected_until>'로 이어서 받을 수 있다
+        save_repos(repos)
+        with open(STATE, "w") as f:
+            json.dump({"collected_until": t.isoformat(), "since": since}, f, indent=2)
+            f.write("\n")
     print(f"커밋 {stats['commits']:,}건 확인, 새 레포 {stats['new_repos']:,}개 -> 누적 {len(repos):,}개 ({REPOS})")
 
 
