@@ -15,7 +15,7 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -29,11 +29,12 @@ jobs:
           pip install -r requirements.txt
           sudo apt-get install -y -q fonts-nanum >/dev/null
 
-      - name: Collect snapshot
+      - name: Collect snapshot and repo timeline
         env:
           # 저장소 Secrets에 SEARCH_TOKEN(개인 토큰)을 넣으면 그것을 쓰고, 없으면 기본 GITHUB_TOKEN을 쓴다.
           GH_TOKEN: ${{ secrets.SEARCH_TOKEN || secrets.GITHUB_TOKEN }}
-        run: python mitnc.py --snapshot-only --code-retries 3
+        # 스냅샷 1줄 추가 + 레포 타임라인 증분 수집(지난 수집 시각 48시간 전부터 다시 받아 합침)
+        run: python mitnc.py --code-retries 3
 
       - name: Plot
         run: python plot_mitnc.py
@@ -42,7 +43,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/mitnc_snapshots.csv charts/
+          git add data/mitnc_snapshots.csv data/mitnc_repos.csv data/mitnc_timeline_state.json charts/
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "MITNC snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
           for i in 1 2 3; do
