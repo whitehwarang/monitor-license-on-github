@@ -24,6 +24,9 @@ owners = pd.Series(first.index).str.split("/").str[0].nunique()
 hourly = first.dt.floor("h").value_counts().sort_index()
 hidx = pd.date_range(hourly.index.min() - pd.Timedelta(hours=3), until.floor("h"), freq="h", tz=KST)
 cum = hourly.reindex(hidx, fill_value=0).cumsum()
+# 한 계정이 레포 수백 개를 일괄 변경하기도 하므로 계정 기준 누적도 함께 본다
+owner_first = first.groupby(pd.Series(first.index, index=first.index).str.split("/").str[0]).min()
+cum_owner = owner_first.dt.floor("h").value_counts().reindex(hidx, fill_value=0).cumsum()
 daily_mode = (until - first.iloc[0]) > pd.Timedelta(days=3)
 if daily_mode:
     bars = first.dt.floor("D").value_counts().sort_index()
@@ -61,11 +64,12 @@ if daily_mode:
                     textcoords="offset points", ha="center", fontsize=8, color=TEXT2)
 a1.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
 a1.set_title(f"{unit}별 새로 MITNC를 언급한 레포 수", loc="left", fontsize=11, color=TEXT)
-a2.plot(cum.index, cum.values, color=SERIES[0], linewidth=2)
-a2.annotate(f"{cum.iloc[-1]:,}개", (cum.index[-1], cum.iloc[-1]), xytext=(-4, 6),
-            textcoords="offset points", ha="right", fontsize=10, color=TEXT)
+for series, col, name in ((cum, SERIES[0], "레포"), (cum_owner, SERIES[1], "계정")):
+    a2.plot(series.index, series.values, color=col, linewidth=2)
+    a2.annotate(f"{name} {series.iloc[-1]:,}개", (series.index[-1], series.iloc[-1]), xytext=(-4, 6),
+                textcoords="offset points", ha="right", fontsize=10, color=TEXT)
 a2.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
-a2.set_title("누적 레포 수", loc="left", fontsize=11, color=TEXT)
+a2.set_title("누적 레포·계정 수", loc="left", fontsize=11, color=TEXT)
 if daily_mode:
     a2.xaxis.set_major_locator(mdates.AutoDateLocator(tz=KST, minticks=4, maxticks=12))
     a2.xaxis.set_major_formatter(mdates.DateFormatter("%m/%d", tz=KST))

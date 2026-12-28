@@ -34,7 +34,7 @@ import time
 SNAP = "data/mitnc_snapshots.csv"
 REPOS = "data/mitnc_repos.csv"
 STATE = "data/mitnc_timeline_state.json"
-OVERLAP_HOURS = 48
+OVERLAP_HOURS = 24
 FMT = "%Y-%m-%dT%H:%M:%SZ"
 
 

@@ -51,27 +51,38 @@ GitHub이 표준 라이선스로 인식하지 않아(`other`/NOASSERTION) `licen
 
 ![MITNC adoption](charts/04_mitnc_adoption.png)
 
-| 지표 (2026-12-20 12:58 UTC 기준) | 값 |
-|---|---|
-| 커밋 메시지에 MITNC를 언급한 레포 (포크 제외) | 4,770개 (계정 868개) |
-| 코드 검색 `"MITNC-1.0" filename:LICENSE` | 1,148개 파일 |
-| 레포 검색 `mitnc in:name,description,readme` | 3,038개 |
+- 막대: KST 날짜별로 MITNC를 처음 언급한 커밋이 나온 레포 수. 마지막 날은 수집 시각까지의 값이라 옅게 표시한다.
+- 선: 누적 레포 수와 누적 계정 수. 한 계정이 레포 수백 개를 한꺼번에 바꾸기도 해서 계정 수를 함께 본다.
 
-- 공개 후 약 하루 만에 수천 개 레포로 퍼졌고, 시간당 신규 레포 수가 아직 증가하는 중이다.
-- 한 계정이 수십~수백 개 레포를 한꺼번에 바꾼 경우가 많다(레포 4,770개 vs 계정 868개).
-- 커밋 메시지의 82%가 license/licence를 포함하는 채택 커밋(예: `chore: adopt MITNC-1.0 license`)이다.
-- 코드 검색 수(1,148)가 커밋 기준(4,770)보다 적은 것은 코드 검색 인덱싱 지연 때문으로 보인다. 정기적으로 스냅샷을 쌓으면 확인할 수 있다.
-- 연간 통계의 2026년 `other` 급증(약 158만 개)은 MITNC(수천 개)로는 설명되지 않는다.
+| 지표 (2026-12-28 기준) | 값 | 12-20 기준 (첫 측정) |
+|---|---|---|
+| 커밋 메시지에 MITNC를 언급한 레포 (포크 제외) | 22,634개 (계정 5,522개) | 4,770개 (계정 868개) |
+| 코드 검색 `"MITNC-1.0" filename:LICENSE` | 4,920개 파일 | 1,148개 |
+| 레포 검색 `mitnc in:name,description,readme` | 13,982개 | 3,038개 |
+| 커밋 검색 `MITNC` | 27,795건 | 5,387건 |
+
+커밋 기준 레포 수는 07:39 UTC, 나머지 세 줄은 01:13 UTC 스냅샷 값이다.
+
+- 일별 신규 레포는 12-21(KST)에 6,757개로 정점을 찍고 줄어, 12-25부터는 하루 약 1,000개로 일정하다.
+- 공개 9일 만에 누적 약 2만 2천 개 레포, 5,500여 계정으로 늘었다. 계정의 56%는 레포 1개만 바꿨고,
+  50개 이상을 바꾼 계정은 29개다(상위 10개 계정이 레포의 약 8%).
+- 12-20 표본에서는 커밋 메시지의 82%가 license/licence를 포함하는 채택 커밋(예: `chore: adopt MITNC-1.0 license`)이었다.
+- 코드 검색의 LICENSE 파일 수는 일주일 내내 커밋 기준 레포 수의 22~26%에 머문다. 인덱싱 지연만으로는 설명되지 않으며,
+  코드 검색이 일부 레포만 색인하거나 개수가 근사값인 영향으로 보인다(원인은 확인하지 않음).
+- 연간 통계의 2026년 `other` 급증(약 158만 개)은 MITNC(수만 개)로는 설명되지 않는다.
 
 ### 정기 수집 (GitHub Actions)
 
-[`.github/workflows/mitnc-snapshot.yml`](.github/workflows/mitnc-snapshot.yml)이 **3시간마다**(UTC 매시 17분) `mitnc.py --snapshot-only`를 실행해
-`data/mitnc_snapshots.csv`에 한 줄을 추가하고 차트를 다시 그려 커밋한다. Actions 탭에서 수동 실행(workflow_dispatch)도 된다.
+[`.github/workflows/mitnc-snapshot.yml`](.github/workflows/mitnc-snapshot.yml)이 **3시간마다**(UTC 0·3·6…시 17분) `mitnc.py`를 실행해 다음을 갱신하고 커밋한다.
+Actions 탭에서 수동 실행(workflow_dispatch)도 된다.
+
+- 스냅샷: `data/mitnc_snapshots.csv`에 한 줄 추가 → `charts/05_mitnc_snapshots.png`
+- 레포 타임라인: 지난 수집 시각 24시간 전부터 새 커밋을 받아 `data/mitnc_repos.csv`에 합침 → `charts/04_mitnc_adoption.png`
+  (어디까지 받았는지는 `data/mitnc_timeline_state.json`에 기록. 한 번에 약 5~10분)
 
 ![MITNC snapshots](charts/05_mitnc_snapshots.png)
 
-- 기본 `GITHUB_TOKEN`으로는 코드 검색(`code_license`, `code_any`)이 계속 HTTP 429로 거부된다. 이때는 3번만 시도하고
-  해당 칸을 비워 둔 채 나머지 지표(레포·커밋 검색)를 기록한다.
+- 코드 검색(`code_license`, `code_any`)이 HTTP 429로 거부되면 3번만 시도하고 해당 칸을 비워 둔 채 나머지 지표를 기록한다.
 - 코드 검색까지 받으려면 저장소 **Settings → Secrets and variables → Actions**에 `SEARCH_TOKEN`을 추가한다.
   Fine-grained 개인 토큰, Repository access는 "Public repositories (read-only)"면 충분하다.
 - GitHub의 예약 실행은 기본 브랜치에서만 돌고, 부하에 따라 몇 분~수십 분 늦을 수 있다.
@@ -84,11 +95,13 @@ pip install -r requirements.txt
 gh auth login                 # 또는 GH_TOKEN 환경변수
 python collect.py             # 2008~올해 연 단위 수집 (약 360회 호출, 20~30분)
 python plot.py                # charts/*.png, data/license_share_yearly.csv 생성
-python mitnc.py               # MITNC 스냅샷 + 시간별 커밋 타임라인 (--snapshot-only: 스냅샷만)
-python plot_mitnc.py          # charts/04_mitnc_adoption.png
+python mitnc.py               # MITNC 스냅샷 + 레포 타임라인 증분 수집
+python mitnc.py --timeline-only --full   # 타임라인을 12-18부터 처음부터 다시 수집 (약 1~2시간)
+python plot_mitnc.py          # charts/04_mitnc_adoption.png, charts/05_mitnc_snapshots.png
 ```
 
 `collect.py`는 이미 받은 (연도, 라이선스) 조합을 건너뛰므로, 중단돼도 다시 실행하면 이어서 수집한다.
+`mitnc.py`도 하루 단위로 중간 저장하므로, 중단되면 `python mitnc.py --timeline-only`로 이어서 받는다.
 
 | 파일 | 내용 |
 |---|---|
@@ -98,7 +111,8 @@ python plot_mitnc.py          # charts/04_mitnc_adoption.png
 | `data/license_share_yearly.csv` | 연도별 전체/라이선스 보유 수, 비율, 라이선스별 점유율 |
 | `mitnc.py` / `plot_mitnc.py` | MITNC 확산 수집 / 차트 |
 | `data/mitnc_snapshots.csv` | MITNC 지표 스냅샷 (실행할 때마다 한 줄 추가) |
-| `.github/workflows/mitnc-snapshot.yml` | 3시간마다 스냅샷 수집·커밋 |
-| `data/mitnc_commits.csv` | MITNC 언급 커밋 목록 |
+| `data/mitnc_repos.csv` | MITNC를 언급한 레포와 첫 언급 시각 (`first_seen_at`, `repo`, `fork`) |
+| `data/mitnc_timeline_state.json` | 레포 타임라인을 어디까지 받았는지 |
+| `.github/workflows/mitnc-snapshot.yml` | 3시간마다 스냅샷·타임라인 수집과 차트 갱신 후 커밋 |
 | `docs/licenses.md` | 라이선스별 차이 요약 |
 | `charts/` | 시각화 결과 |
